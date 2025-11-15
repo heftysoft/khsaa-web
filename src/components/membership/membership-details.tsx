@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { usePaymentInfo } from "@/hooks/use-payment-info";
 import {
   Card,
   CardContent,
@@ -38,12 +39,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export interface PaymentInfo {
-  bankInfo: string;
-  bkashInfo: string;
-  nagadInfo: string;
-  rocketInfo: string;
-}
+// PaymentInfo interface moved to use-payment-info hook
 
 export interface MembershipTier {
   id: string;
@@ -102,25 +98,15 @@ export function MembershipDetails({
     paymentDetails: "",
   });
   const [isLoading, setIsLoading] = useState(false);
-  const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
+  const { data: paymentInfoData } = usePaymentInfo();
 
-  // Add this useEffect to fetch payment info
-  useEffect(() => {
-    const fetchPaymentInfo = async () => {
-      try {
-        const res = await fetch("/api/admin/payment-info");
-        const data = await res.json();
-        if (data) {
-          setPaymentInfo(data);
-        }
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      } catch (error) {
-        console.error("Failed to fetch payment information");
-      }
-    };
-
-    fetchPaymentInfo();
-  }, []);
+  // Transform database format (snake_case) to component format (camelCase)
+  const paymentInfo = paymentInfoData ? {
+    bankInfo: paymentInfoData.bank_info || "",
+    bkashInfo: paymentInfoData.bkash_info || "",
+    nagadInfo: paymentInfoData.nagad_info || "",
+    rocketInfo: paymentInfoData.rocket_info || "",
+  } : null;
 
   const handleCreateMembership = async () => {
     if (!formData.tierId) return;

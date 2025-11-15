@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import { uploadGalleryImage } from '@/lib/api/upload-helpers';
 import {
   Card,
   CardContent,
@@ -118,19 +119,15 @@ export default function AdminGalleryPage() {
     try {
       const formData = new FormData(e.currentTarget);
       const albumId = formData.get('albumId');
+      const albumIdValue = albumId === 'none' ? undefined : (albumId as string | undefined);
       if (albumId === 'none') {
         formData.set('albumId', '');
       }
       
       if (image) {
-        const imageData = new FormData();
-        imageData.append('file', image);
-        const uploadRes = await fetch('/api/upload', {
-          method: 'POST',
-          body: imageData,
-        });
-        const { url } = await uploadRes.json();
-        formData.append('image', url);
+        // Upload gallery image using helper
+        const imageUrl = await uploadGalleryImage(image, albumIdValue);
+        formData.append('image', imageUrl);
       }
 
       const res = await fetch('/api/gallery', {

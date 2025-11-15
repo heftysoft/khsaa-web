@@ -1,7 +1,7 @@
 import { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarWithUrl } from "@/components/ui/avatar-with-url";
 import { UserActions } from "@/components/admin/user-actions";
 import { UserColumn } from "@/types/admin-user";
 
@@ -16,10 +16,11 @@ export const columns: ColumnDef<UserColumn>[] = [
       const name = row.getValue("name") as string;
       
       return (
-        <Avatar>
-          <AvatarImage src={image || ''} />
-          <AvatarFallback>{name?.charAt(0).toUpperCase()}</AvatarFallback>
-        </Avatar>
+        <AvatarWithUrl
+          src={image}
+          alt={name || 'User'}
+          fallback={name?.charAt(0).toUpperCase() || 'U'}
+        />
       );
     },
   },

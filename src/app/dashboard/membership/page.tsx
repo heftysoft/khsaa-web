@@ -1,92 +1,100 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { MotionDiv } from "@/components/motion";
 import { toast } from "sonner";
 import {
   MembershipDetails,
-  type Membership,
   type MembershipTier,
 } from "@/components/membership/membership-details";
 import { type CreateMembershipFormData } from "@/components/membership/membership-details";
+import { 
+  useMemberships, 
+  useMembershipTiers,
+  useCreateMembership,
+  useCancelMembership,
+  useRenewMembership,
+} from "@/hooks/use-membership";
+import { LoadingSpinner } from "@/components/loading-spinner";
 
 export default function MembershipPage() {
-  const [membership, setMembership] = useState<Membership | null>(null);
-  const [tiers, setTiers] = useState<MembershipTier[]>([]);
+  const { data: memberships, isLoading: isLoadingMemberships, error: membershipError } = useMemberships();
+  const { data: tiers, isLoading: isLoadingTiers, error: tiersError } = useMembershipTiers();
+  const createMembership = useCreateMembership();
+  const cancelMembership = useCancelMembership();
+  const renewMembership = useRenewMembership();
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [membershipRes, tiersRes] = await Promise.all([
-          fetch("/api/membership"),
-          fetch("/api/membership/tiers"),
-        ]);
-
-        const [membershipData, tiersData] = await Promise.all([
-          membershipRes.json(),
-          tiersRes.json(),
-        ]);
-
-        setMembership(membershipData);
-        setTiers(tiersData);
-      } catch (error) {
-        console.error("Error fetching data:", error);
-      }
-    };
-
-    fetchData();
-  }, []);
+  // Get the first (current) membership if available
+  const membership = memberships?.[0] || null;
 
   const handleCreateMembership = async (data: CreateMembershipFormData) => {
     try {
-      const response = await fetch("/api/membership", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+      await createMembership.mutateAsync({
+        tierId: data.tierId,
+        paymentMethod: data.paymentMethod,
+        transactionId: data.transactionId,
+        paymentDetails: data.paymentDetails,
+        paymentProof: data.paymentProof,
       });
-
-      const responseData = await response.json();
-      setMembership(responseData);
       toast.success("Success", {
         description: "Membership created successfully",
       });
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error("Error", {
-        description: "Failed to create membership",
+        description: error instanceof Error ? error.message : "Failed to create membership",
       });
     }
   };
 
   const handleCancelMembership = async () => {
+    if (!membership?.id) return;
+    
     try {
-      const response = await fetch(`/api/membership/${membership?.id}/cancel`, {
-        method: "PATCH",
-      });
-      const data = await response.json();
-      setMembership(data);
+      await cancelMembership.mutateAsync(membership.id);
       toast.success("Success", {
         description: "Membership cancelled successfully",
       });
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error("Error", {
-        description: "Failed to cancel membership",
+        description: error instanceof Error ? error.message : "Failed to cancel membership",
       });
     }
   };
 
   const handleRenewMembership = async () => {
+    if (!membership?.id) return;
+    
     try {
-      const response = await fetch("/api/membership/renew", {
-        method: "POST",
+      await renewMembership.mutateAsync(membership.id);
+      toast.success("Success", {
+        description: "Membership renewed successfully",
       });
-      const data = await response.json();
-      setMembership(data);
     } catch (error) {
-      console.error("Error renewing membership:", error);
+      toast.error("Error", {
+        description: error instanceof Error ? error.message : "Failed to renew membership",
+      });
     }
   };
+
+  if (isLoadingMemberships || isLoadingTiers) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (membershipError || tiersError) {
+    return (
+      <div className="container mx-auto py-8">
+        <div className="text-center">
+          <p className="text-lg text-red-600">Error loading membership data</p>
+          <p className="text-sm text-gray-600 mt-2">
+            {membershipError instanceof Error ? membershipError.message : tiersError instanceof Error ? tiersError.message : 'Unknown error'}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto py-8">
@@ -99,7 +107,7 @@ export default function MembershipPage() {
         <div className="max-w-2xl mx-auto">
           <MembershipDetails
             membership={membership}
-            tiers={tiers}
+            tiers={tiers || []}
             onCreateMembership={handleCreateMembership}
             onCancelMembership={handleCancelMembership}
             onRenewMembership={handleRenewMembership}

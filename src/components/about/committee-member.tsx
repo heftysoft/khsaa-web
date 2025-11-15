@@ -1,5 +1,5 @@
 import React from "react";
-import Image from "next/image";
+import { ImageWithUrl } from "@/components/ui/image-with-url";
 import { CardBody, CardContainer, CardItem } from "@/components/ui/3d-card";
 
 type CommitteeMemberProps = {
@@ -32,7 +32,7 @@ export default function CommitteeMember({ member }: CommitteeMemberProps) {
           scale={1.1}
           className="w-full mt-4 h-[300px] rounded-lg"
         >
-          <Image
+          <ImageWithUrl
             src={member?.image}
             alt={member?.name}
             fill

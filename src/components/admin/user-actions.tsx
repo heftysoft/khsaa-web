@@ -14,6 +14,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UserDetailsDialog } from './user-details-dialog';
 import { UserColumn } from '@/types/admin-user';
+import { 
+  useVerifyUser, 
+  useRejectUser, 
+  useDeleteUser,
+  useUpdateUserMembershipStatus 
+} from '@/hooks/use-users';
 
 interface UserActionsProps {
   user: UserColumn;
@@ -21,51 +27,36 @@ interface UserActionsProps {
 
 export function UserActions({ user }: UserActionsProps) {
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const verifyUser = useVerifyUser();
+  const rejectUser = useRejectUser();
+  const deleteUser = useDeleteUser();
+  const updateMembershipStatus = useUpdateUserMembershipStatus();
+  
+  const loading = verifyUser.isPending || rejectUser.isPending || deleteUser.isPending || updateMembershipStatus.isPending;
 
   const handleVerify = async () => {
     try {
-      setLoading(true);
-      const response = await fetch(`/api/users/${user.id}/verify`, {
-        method: 'POST',
-      });
-
-      if (!response.ok) throw new Error('Failed to verify user');
-
+      await verifyUser.mutateAsync(user.id);
       toast.success('Success', {
         description: 'User verified successfully',
       });
-      window.location.reload();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error('Error', {
-        description: 'Failed to verify user',
+        description: error instanceof Error ? error.message : 'Failed to verify user',
       });
-    } finally {
-      setLoading(false);
     }
   };
 
   const handleReject = async () => {
     try {
-      setLoading(true);
-      const response = await fetch(`/api/users/${user.id}/reject`, {
-        method: 'POST',
-      });
-
-      if (!response.ok) throw new Error('Failed to reject user');
-
+      await rejectUser.mutateAsync({ userId: user.id });
       toast.success('Success', {
         description: 'User rejected successfully',
       });
-      window.location.reload();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error('Error', {
-        description: 'Failed to reject user',
+        description: error instanceof Error ? error.message : 'Failed to reject user',
       });
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -73,49 +64,31 @@ export function UserActions({ user }: UserActionsProps) {
     if (!confirm('Are you sure you want to delete this user?')) return;
 
     try {
-      setLoading(true);
-      const response = await fetch(`/api/admin/users/${user.id}`, {
-        method: 'DELETE',
-      });
-
-      if (!response.ok) throw new Error('Failed to delete user');
-
+      await deleteUser.mutateAsync(user.id);
       toast.success('Success', {
         description: 'User deleted successfully',
       });
-      window.location.reload();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error('Error', {
-        description: 'Failed to delete user',
+        description: error instanceof Error ? error.message : 'Failed to delete user',
       });
-    } finally {
-      setLoading(false);
     }
   };
+  
   const handleUpdateUserSubscription = async (action: 'ACTIVATE' | 'CANCEL' | 'PENDING') => {
     try {
-      setLoading(true);
-      const response = await fetch(`/api/admin/users/${user.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          action
-        })
+      await updateMembershipStatus.mutateAsync({
+        userId: user.id,
+        status: action === 'ACTIVATE' ? 'ACTIVE' : action === 'CANCEL' ? 'CANCELLED' : 'PENDING',
       });
-      if (!response.ok) throw new Error('Failed to update subscription status');
 
       toast.success('Success', {
         description: 'User subscription updated successfully',
       });
-      window.location.reload();
     } catch (error) {
-      console.error('Error updating user subscription:', error);
-      toast.error('Error updating user subscription');
-    } finally {
-      setLoading(false);
+      toast.error('Error', {
+        description: error instanceof Error ? error.message : 'Error updating user subscription',
+      });
     }
   };
 

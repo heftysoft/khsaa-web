@@ -1,10 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Image from 'next/image';
 import { format } from 'date-fns';
+import { EventCardImage } from '@/components/events/event-card-image';
 import { Calendar, MapPin, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { uploadEventPhoto } from '@/lib/api/upload-helpers';
 import {
   Card,
   CardContent,
@@ -81,14 +82,10 @@ export default function AdminEventsPage() {
       formData.set('isPaid', isPaid.toString());
       
       if (image) {
-        const imageData = new FormData();
-        imageData.append('file', image);
-        const uploadRes = await fetch('/api/upload', {
-          method: 'POST',
-          body: imageData,
-        });
-        const { url } = await uploadRes.json();
-        formData.append('image', url);
+        // Generate temporary ID for new event upload
+        const tempEventId = `temp-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+        const imageUrl = await uploadEventPhoto(image, tempEventId);
+        formData.append('image', imageUrl);
       }
 
       const res = await fetch('/api/events', {
@@ -124,14 +121,7 @@ export default function AdminEventsPage() {
       formData.set('isPaid', isPaid.toString());
 
       if (image) {
-        const imageData = new FormData();
-        imageData.append('file', image);
-        const uploadRes = await fetch('/api/upload', {
-          method: 'POST',
-          body: imageData,
-        });
-        const { url } = await uploadRes.json();
-        imageUrl = url;
+        imageUrl = await uploadEventPhoto(image, editingEvent.id);
       }
 
       formData.append('image', imageUrl);
@@ -287,7 +277,7 @@ export default function AdminEventsPage() {
                 className="border rounded-lg overflow-hidden"
               >
                 <div className="relative h-48">
-                  <Image
+                  <EventCardImage
                     src={event.image}
                     alt={event.title}
                     fill

@@ -1,36 +1,38 @@
-import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+'use client';
+
+import { useSession } from "@/hooks/use-session";
+import { useProfile } from "@/hooks/use-profile";
+import { useMemberships } from "@/hooks/use-membership";
+import { useEvents } from "@/hooks/use-events";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MotionDiv } from "@/components/motion";
+import { LoadingSpinner } from "@/components/loading-spinner";
 
-export default async function DashboardPage() {
-  const session = await auth();
-  const userId = session?.user?.id;
+export default function DashboardPage() {
+  const { session } = useSession();
+  const { data: profile, isLoading: profileLoading } = useProfile();
+  const { data: memberships, isLoading: membershipsLoading } = useMemberships();
+  const { data: events, isLoading: eventsLoading } = useEvents();
 
-  // Fetch user's data
-  const user = await db.user.findUnique({
-    where: { id: userId },
-    include: {
-      profile: true,
-      memberships: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-      },
-    },
+  if (profileLoading || membershipsLoading || eventsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  // Get active membership
+  const activeMembership = memberships?.find(m => {
+    if (!m.endDate) return true;
+    return new Date(m.endDate) > new Date();
   });
 
-  // Fetch upcoming events
-  const upcomingEvents = await db.event.findMany({
-    where: {
-      date: {
-        gte: new Date(),
-      },
-    },
-    orderBy: {
-      date: "asc",
-    },
-    take: 3,
-  });
+  // Get upcoming events
+  const upcomingEvents = events
+    ?.filter(event => new Date(event.date) >= new Date())
+    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+    .slice(0, 3) || [];
 
   return (
     <div className="flex-1 space-y-4 p-8 pt-6">
@@ -65,11 +67,11 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {user?.profile?.membershipStatus || "N/A"}
+                {profile?.membershipStatus || "N/A"}
               </div>
               <p className="text-xs text-muted-foreground">
-                {user?.memberships?.[0]?.endDate
-                  ? `Valid until ${new Date(user.memberships[0].endDate).toLocaleDateString()}`
+                {activeMembership?.endDate
+                  ? `Valid until ${new Date(activeMembership.endDate).toLocaleDateString()}`
                   : "No active membership"}
               </p>
             </CardContent>
@@ -140,7 +142,7 @@ export default async function DashboardPage() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {calculateProfileCompletion(user?.profile)}%
+                {calculateProfileCompletion(profile)}%
               </div>
               <p className="text-xs text-muted-foreground">
                 Complete your profile to connect better
@@ -207,9 +209,14 @@ function calculateProfileCompletion(profile: any) {
     "signature",
     "photo",
     "socialLinks",
-    "membershipStatus",
   ];
 
-  const completedFields = fields.filter((field) => !!profile[field]);
+  const completedFields = fields.filter((field) => {
+    const value = profile[field];
+    if (field === 'socialLinks') {
+      return value && (value.facebook || value.linkedin || value.twitter || value.instagram);
+    }
+    return !!value;
+  });
   return Math.round((completedFields.length / fields.length) * 100);
 }

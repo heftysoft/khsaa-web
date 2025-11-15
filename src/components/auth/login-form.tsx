@@ -1,19 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { signIn } from "next-auth/react";
+import { signInWithPassword, signInWithOAuth } from "@/lib/supabase/auth";
 import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AnimatedInput } from "@/components/animations";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import {
@@ -66,30 +65,24 @@ export default function LoginForm() {
       setIsLoading(true);
       setError(null);
 
-      const result = await signIn("credentials", {
-        redirect: false,
-        email: values.email,
-        password: values.password,
-      });
-
-      if (!result?.error) {
-        router.push(callbackUrl);
-        router.refresh();
-      } else {
-        setError("Invalid email or password");
-      }
+      await signInWithPassword(values.email, values.password);
+      
+      // Success - redirect to callback URL
+      router.push(callbackUrl);
+      router.refresh();
+    } catch (error: any) {
+      setError(error.message || "Invalid email or password");
     } finally {
       setIsLoading(false);
     }
   }
 
-  const handleSocialLogin = async (provider: string) => {
+  const handleSocialLogin = async (provider: "google" | "facebook") => {
     try {
-      await signIn(provider, {
-        callbackUrl: callbackUrl,
-      });
-    } catch (error) {
-      console.error(`Error signing in with ${provider}:`, error);
+      await signInWithOAuth(provider, callbackUrl);
+      // OAuth redirects automatically, so we don't need to handle the response
+    } catch (error: any) {
+      setError(error.message || `Error signing in with ${provider}`);
     }
   };
 
@@ -123,13 +116,14 @@ export default function LoginForm() {
               <FormField
                 control={form.control}
                 name="email"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <FormItem>
-                    <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input
+                      <AnimatedInput
+                        label="Email"
                         type="email"
                         placeholder="john@example.com"
+                        error={fieldState.error?.message}
                         {...field}
                       />
                     </FormControl>
@@ -140,11 +134,16 @@ export default function LoginForm() {
               <FormField
                 control={form.control}
                 name="password"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <FormItem>
-                    <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      <AnimatedInput
+                        label="Password"
+                        type="password"
+                        error={fieldState.error?.message}
+                        showPasswordToggle={true}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

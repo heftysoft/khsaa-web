@@ -15,6 +15,8 @@ import { Label } from '@/components/ui/label';
 import { Badge } from "@/components/ui/badge";
 import { toast } from 'sonner';
 import { UserColumn } from '@/types/admin-user';
+import { useDisplayableUrl } from '@/hooks/use-displayable-url';
+import { useVerifyUser, useRejectUser } from '@/hooks/use-users';
 
 interface UserDetailsDialogProps {
   user: UserColumn;
@@ -24,29 +26,26 @@ interface UserDetailsDialogProps {
 
 export function UserDetailsDialog({ user, open, setOpen }: UserDetailsDialogProps) {
   const [rejectionReason, setRejectionReason] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const verifyUser = useVerifyUser();
+  const rejectUser = useRejectUser();
+  const isLoading = verifyUser.isPending || rejectUser.isPending;
+  
+  // Get displayable URLs for images (handles private bucket signed URLs)
+  const { url: userImageUrl } = useDisplayableUrl(user.image);
+  const { url: signatureUrl } = useDisplayableUrl(user.profile?.signature);
+  const { url: paymentProofUrl } = useDisplayableUrl(user.membership?.paymentProof);
 
   const handleVerify = async () => {
     try {
-      setIsLoading(true);
-      const response = await fetch(`/api/users/${user.id}/verify`, {
-        method: 'POST',
-      });
-
-      if (!response.ok) throw new Error('Failed to verify user');
-
+      await verifyUser.mutateAsync(user.id);
       toast.success('Success', {
         description: 'User verified successfully',
       });
       setOpen(false);
-      window.location.reload();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error('Error', {
-        description: 'Failed to verify user',
+        description: error instanceof Error ? error.message : 'Failed to verify user',
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -59,29 +58,16 @@ export function UserDetailsDialog({ user, open, setOpen }: UserDetailsDialogProp
     }
 
     try {
-      setIsLoading(true);
-      const response = await fetch(`/api/users/${user.id}/reject`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ reason: rejectionReason }),
-      });
-
-      if (!response.ok) throw new Error('Failed to reject user');
-
+      await rejectUser.mutateAsync({ userId: user.id, reason: rejectionReason });
       toast.success('Success', {
         description: 'User rejected successfully',
       });
       setOpen(false);
-      window.location.reload();
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      setRejectionReason('');
     } catch (error) {
       toast.error('Error', {
-        description: 'Failed to reject user',
+        description: error instanceof Error ? error.message : 'Failed to reject user',
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -90,11 +76,6 @@ export function UserDetailsDialog({ user, open, setOpen }: UserDetailsDialogProp
     if (!newOpen) {
       // Reset state when dialog closes
       setRejectionReason('');
-      setIsLoading(false);
-      // Add a small delay to ensure proper cleanup
-      setTimeout(() => {
-        document.body.style.pointerEvents = 'auto';
-      }, 100);
     }
   };
 
@@ -107,9 +88,9 @@ export function UserDetailsDialog({ user, open, setOpen }: UserDetailsDialogProp
 
         <div className="grid gap-6 py-4">
           <div className="flex items-center gap-4">
-            {user.image && (
+            {userImageUrl && (
               <Image
-                src={user.image}
+                src={userImageUrl}
                 alt={user.name || ''}
                 width={100}
                 height={100}
@@ -232,12 +213,12 @@ export function UserDetailsDialog({ user, open, setOpen }: UserDetailsDialogProp
               </div>
             </div>
 
-            {user.profile?.signature && (
+            {signatureUrl && (
               <div>
                 <Label>Signature</Label>
                 <div className="mt-2">
                   <Image
-                    src={user.profile.signature}
+                    src={signatureUrl}
                     alt="Signature"
                     width={200}
                     height={100}
@@ -272,12 +253,12 @@ export function UserDetailsDialog({ user, open, setOpen }: UserDetailsDialogProp
                     <span className="font-medium">Transaction ID:</span>
                     <span>{user.membership?.transactionId}</span>
                   </div>
-                  {user.membership?.paymentProof && (
+                  {paymentProofUrl && (
                     <div className="space-y-2">
                       <span className="font-medium">Payment Proof:</span>
                       <div className="relative h-40">
                         <Image
-                          src={user.membership?.paymentProof}
+                          src={paymentProofUrl}
                           alt="Payment proof"
                           fill
                           className="object-contain"

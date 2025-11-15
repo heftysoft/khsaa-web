@@ -1,23 +1,44 @@
-import { auth } from "@/lib/auth";
-import { redirect } from "next/navigation";
+'use client';
+
+import { useSession } from "@/hooks/use-session";
+import { useUser } from "@/hooks/use-user";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 import { Header } from "@/components/common/header";
 import Link from "next/link";
 import { ProfileGuard } from "@/components/auth/profile-guard";
+import { LoadingSpinner } from "@/components/loading-spinner";
 
-export default async function DashboardLayout({
+export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth();
+  const { session, loading } = useSession();
+  const { user } = useUser();
+  const router = useRouter();
 
-  if (!session?.user) {
-    redirect("/login");
+  useEffect(() => {
+    if (!loading && !session) {
+      router.push("/login");
+    }
+  }, [session, loading, router]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <LoadingSpinner />
+      </div>
+    );
   }
 
-  const isVerified = session.user.status === 'VERIFIED';
-  const isPaymentPending = session.user.status === 'PAYMENT_PENDING';
-  const isInProgress = session.user.status === 'INPROGRESS';
+  if (!session || !user) {
+    return null;
+  }
+
+  const isVerified = user.status === 'VERIFIED';
+  const isPaymentPending = user.status === 'PAYMENT_PENDING';
+  const isInProgress = user.status === 'INPROGRESS';
 
   return (
     <ProfileGuard>

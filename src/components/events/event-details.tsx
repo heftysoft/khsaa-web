@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/hooks/use-session";
 import { useRouter } from "next/navigation";
 import EventContent from "./event-content";
 import { toast } from "sonner";
 import { Event } from "@/types/event";
+import { uploadPaymentProof } from "@/lib/api/upload-helpers";
 
 function EventDetails({ eventId }: { eventId: string }) {
-  const { data: session } = useSession();
+  const { session } = useSession();
   const router = useRouter();
   const [event, setEvent] = useState<Event | null>(null);
   const [isJoining, setIsJoining] = useState(false);
@@ -83,13 +84,15 @@ function EventDetails({ eventId }: { eventId: string }) {
     try {
       setIsSubmittingPayment(true);
 
-      const formData = new FormData();
-      formData.append("file", paymentProof);
-      const uploadRes = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const { url } = await uploadRes.json();
+      if (!session?.user?.id) {
+        toast.error('Error', {
+          description: "You must be logged in to submit payment",
+        });
+        return;
+      }
+
+      // Upload payment proof using helper
+      const paymentProofUrl = await uploadPaymentProof(paymentProof, session.user.id);
 
       const res = await fetch(`/api/events/${eventId}/join`, {
         method: "POST",
@@ -99,7 +102,7 @@ function EventDetails({ eventId }: { eventId: string }) {
         body: JSON.stringify({
           paymentMethod,
           transactionId,
-          paymentProof: url,
+          paymentProof: paymentProofUrl,
         }),
       });
 

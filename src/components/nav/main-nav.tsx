@@ -4,11 +4,11 @@ import { usePathname } from "next/navigation"
 
 import { siteConfig } from "@/configs/site"
 import { Icons } from "@/components/common/icons"
-import { useSession } from "next-auth/react";
+import { useSession } from "@/hooks/use-session";
 
 export function MainNav() {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { session } = useSession();
 
   const isActive = (path: string) => pathname?.startsWith(path);
 

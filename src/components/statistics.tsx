@@ -1,5 +1,5 @@
 import { CalendarCheck, GraduationCap, Users } from 'lucide-react';
-import CountUp from 'react-countup';
+import { AnimatedCounter } from '@/components/animations';
 import { MotionDiv } from '@/components/motion';
 
 export default function Statistics() {
@@ -23,13 +23,11 @@ export default function Statistics() {
             >
               <div className="mb-4 text-primary">{stat.icon}</div>
               <h3 className="text-4xl font-bold mb-2">
-                <CountUp
-                  end={stat.value}
+                <AnimatedCounter
+                  value={stat.value}
                   duration={2.5}
-                  separator=","
                   suffix={stat.suffix}
-                  enableScrollSpy
-                  scrollSpyOnce
+                  triggerOnView={true}
                 />
               </h3>
               <p className="text-muted-foreground">{stat.label}</p>

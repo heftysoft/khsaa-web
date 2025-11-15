@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { useAllEventPayments, useUpdatePaymentStatus } from "@/hooks/use-events";
+import { LoadingSpinner } from "@/components/loading-spinner";
 import {
   Table,
   TableBody,
@@ -55,80 +57,65 @@ interface Payment {
 }
 
 export default function EventPaymentsPage() {
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [filteredPayments, setFilteredPayments] = useState<Payment[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const { data: paymentsData, isLoading: isLoadingPayments, error: paymentsError } = useAllEventPayments();
+  const updatePaymentStatus = useUpdatePaymentStatus();
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedEvent, setSelectedEvent] = useState<string>("ALL");
 
-  useEffect(() => {
-    fetchPayments();
-  }, []);
-
-  const fetchPayments = async () => {
-    try {
-      const res = await fetch("/api/events/payments");
-      const data = await res.json();
-      setPayments(data);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (error) {
-      toast.error('Error', {
-        description: "Failed to fetch payments",
-      });
-    }
-  };
+  // Transform payment data to match the expected format
+  const payments = useMemo(() => {
+    if (!paymentsData) return [];
+    return paymentsData.map((payment) => ({
+      id: payment.id,
+      amount: payment.amount,
+      paymentMethod: payment.payment_method,
+      transactionId: payment.transaction_id,
+      status: payment.status || 'PENDING',
+      proof: payment.proof || '',
+      createdAt: payment.created_at || new Date().toISOString(),
+      event: payment.event ? {
+        id: payment.event.id,
+        title: payment.event.title,
+      } : { id: payment.event_id, title: 'Unknown Event' },
+      user: payment.user ? {
+        id: payment.user.id,
+        name: payment.user.name || 'Unknown',
+        email: payment.user.email || '',
+      } : { id: payment.user_id, name: 'Unknown', email: '' },
+    })) as Payment[];
+  }, [paymentsData]);
 
   const handleApprove = async (eventId: string, paymentId: string) => {
     try {
-      setIsLoading(true);
-      const res = await fetch(
-        `/api/events/${eventId}/payments/${paymentId}/approve`,
-        {
-          method: "POST",
-        }
-      );
-
-      if (!res.ok) throw new Error("Failed to approve payment");
-
+      await updatePaymentStatus.mutateAsync({
+        paymentId,
+        status: 'APPROVED',
+      });
       toast.success('Success', {
         description: "Payment approved successfully",
       });
-      fetchPayments();
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error('Error', {
-        description: "Failed to approve payment",
+        description: error instanceof Error ? error.message : "Failed to approve payment",
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const handleReject = async (eventId: string, paymentId: string) => {
     try {
-      setIsLoading(true);
-      const res = await fetch(
-        `/api/events/${eventId}/payments/${paymentId}/reject`,
-        {
-          method: "POST",
-        }
-      );
-
-      if (!res.ok) throw new Error("Failed to reject payment");
-
+      await updatePaymentStatus.mutateAsync({
+        paymentId,
+        status: 'REJECTED',
+      });
       toast.success('Success', {
         description: "Payment rejected successfully",
       });
-      fetchPayments();
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error('Error', {
-        description: "Failed to reject payment",
+        description: error instanceof Error ? error.message : "Failed to reject payment",
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -139,7 +126,7 @@ export default function EventPaymentsPage() {
   }));
 
   // Filter payments based on status, event, and search query
-  useEffect(() => {
+  const filteredPayments = useMemo(() => {
     let filtered = [...payments];
 
     if (statusFilter !== "ALL") {
@@ -159,8 +146,29 @@ export default function EventPaymentsPage() {
       );
     }
 
-    setFilteredPayments(filtered);
+    return filtered;
   }, [payments, statusFilter, selectedEvent, searchQuery]);
+
+  if (isLoadingPayments) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (paymentsError) {
+    return (
+      <div className="container mx-auto py-8">
+        <div className="text-center">
+          <p className="text-lg text-red-600">Error loading payments</p>
+          <p className="text-sm text-gray-600 mt-2">
+            {paymentsError instanceof Error ? paymentsError.message : 'Unknown error'}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container mx-auto py-8">
@@ -208,23 +216,48 @@ export default function EventPaymentsPage() {
             </div>
           </div>
 
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Event</TableHead>
-                  <TableHead>User</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Method</TableHead>
-                  <TableHead>Transaction ID</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Proof</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredPayments.map((payment) => (
+          {filteredPayments.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+              <div className="rounded-full bg-muted p-6 mb-4">
+                <svg
+                  className="h-12 w-12 text-muted-foreground"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-lg font-semibold mb-2">No Payment Information</h3>
+              <p className="text-sm text-muted-foreground max-w-md">
+                {payments.length === 0
+                  ? "There are no event payments yet. Payments will appear here once users make payments for events."
+                  : "No payments match your current filters. Try adjusting your search or filter criteria."}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Event</TableHead>
+                    <TableHead>User</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Transaction ID</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Proof</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredPayments.map((payment) => (
                   <TableRow key={payment.id}>
                     <TableCell>{payment.event.title}</TableCell>
                     <TableCell>
@@ -272,14 +305,14 @@ export default function EventPaymentsPage() {
                         <div className="flex gap-2">
                           <Button
                             onClick={() => handleApprove(payment.event.id, payment.id)}
-                            disabled={isLoading}
+                            disabled={updatePaymentStatus.isPending}
                             size="sm"
                           >
                             Approve
                           </Button>
                           <Button
                             onClick={() => handleReject(payment.event.id, payment.id)}
-                            disabled={isLoading}
+                            disabled={updatePaymentStatus.isPending}
                             variant="destructive"
                             size="sm"
                           >
@@ -293,6 +326,7 @@ export default function EventPaymentsPage() {
               </TableBody>
             </Table>
           </div>
+          )}
         </CardContent>
       </Card>
 

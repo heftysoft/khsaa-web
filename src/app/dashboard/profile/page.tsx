@@ -1,8 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useSession } from 'next-auth/react';
+import { useState } from 'react';
+import { useSession } from '@/hooks/use-session';
+import { useProfile, useUpdateProfile } from '@/hooks/use-profile';
 import { useRouter } from 'next/navigation';
+import { uploadAvatar, uploadSignature } from '@/lib/api/upload-helpers';
+import { useDisplayableUrl } from '@/hooks/use-displayable-url';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
@@ -19,49 +22,22 @@ import Image from 'next/image';
 import { ImageIcon } from 'lucide-react';
 
 export default function ProfilePage() {
-  const { data: session, update } = useSession();
+  const { session } = useSession();
+  const { data: profile, isLoading: profileLoading } = useProfile();
+  const updateProfile = useUpdateProfile();
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [signature, setSignature] = useState<File | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [profile, setProfile] = useState<any>(null);
-
-  useEffect(() => {
-    const fetchProfile = async () => {
-      try {
-        const response = await fetch('/api/profile');
-        const data = await response.json();
-        setProfile(data);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      } catch (error) {
-        toast.error('Error', {
-          description: 'Failed to fetch profile data',
-        });
-      }
-    };
-
-    if (session?.user) {
-      fetchProfile();
-    }
-  }, [session]);
-
-  const uploadFile = async (file: File) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    const response = await fetch('/api/upload', {
-      method: 'POST',
-      body: formData,
-    });
-    if (!response.ok) {
-      throw new Error('Failed to upload file');
-    }
-    const { url } = await response.json();
-    return url;
-  };
+  
+  // Get displayable URLs for images (handles private bucket signed URLs)
+  const { url: signatureUrl } = useDisplayableUrl(profile?.signature);
+  const { url: photoUrl } = useDisplayableUrl(profile?.photo);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!session?.user) return;
+    
     setIsSubmitting(true);
 
     try {
@@ -69,53 +45,63 @@ export default function ProfilePage() {
       
       // Handle social links
       const socialLinks = {
-        facebook: formData.get('socialLinks.facebook'),
-        linkedin: formData.get('socialLinks.linkedin'),
-        twitter: formData.get('socialLinks.twitter'),
-        instagram: formData.get('socialLinks.instagram'),
+        facebook: formData.get('socialLinks.facebook') as string || null,
+        linkedin: formData.get('socialLinks.linkedin') as string || null,
+        twitter: formData.get('socialLinks.twitter') as string || null,
+        instagram: formData.get('socialLinks.instagram') as string || null,
       };
-      formData.delete('socialLinks.facebook');
-      formData.delete('socialLinks.linkedin');
-      formData.delete('socialLinks.twitter');
-      formData.delete('socialLinks.instagram');
-      formData.set('socialLinks', JSON.stringify(socialLinks));
       
       // Upload files first if they exist
+      let signatureUrl = profile?.signature || null;
       if (signature) {
-        const signatureUrl = await uploadFile(signature);
-        formData.set('signature', signatureUrl);
+        signatureUrl = await uploadSignature(signature, session.user.id);
       }
 
+      let photoUrl = profile?.photo || null;
       if (photo) {
-        const photoUrl = await uploadFile(photo);
-        formData.set('photo', photoUrl);
+        photoUrl = await uploadAvatar(photo, session.user.id);
       }
 
-      const response = await fetch('/api/profile', {
-        method: 'POST',
-        body: formData,
-      });
+      // Prepare update data
+      const updateData: Record<string, unknown> = {
+        name: formData.get('name') as string,
+        fatherName: formData.get('fatherName') as string,
+        motherName: formData.get('motherName') as string,
+        mobileNumber: formData.get('mobileNumber') as string,
+        birthday: formData.get('birthday') as string,
+        nationality: formData.get('nationality') as string,
+        religion: formData.get('religion') as string,
+        sscRegNumber: formData.get('sscRegNumber') as string,
+        sscRollNumber: formData.get('sscRollNumber') as string,
+        passingYear: parseInt(formData.get('passingYear') as string),
+        occupation: formData.get('occupation') as string || null,
+        employerName: formData.get('employerName') as string || null,
+        designation: formData.get('designation') as string || null,
+        employerAddress: formData.get('employerAddress') as string || null,
+        presentAddress: formData.get('presentAddress') as string,
+        permanentAddress: formData.get('permanentAddress') as string,
+        socialLinks,
+        reference: formData.get('reference') as string || null,
+      };
 
-      if (!response.ok) {
-        throw new Error(await response.text());
-      }
+      if (signatureUrl) updateData.signature = signatureUrl;
+      if (photoUrl) updateData.photo = photoUrl;
+
+      await updateProfile.mutateAsync(updateData);
 
       toast.success('Success', {
         description: 'Profile updated successfully',
       });
       
-      // Update session to reflect new status
-      await update();
-      
-      if (session?.user.status === 'VERIFIED') {
+      // Redirect based on status
+      if (profile?.status === 'VERIFIED') {
         router.push('/dashboard');
+      } else {
+        router.push('/dashboard/membership');
       }
-      // Redirect to membership page instead of dashboard
-      router.push('/dashboard/membership');
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (error) {
       toast.error('Error', {
-        description: 'Failed to update profile',
+        description: error instanceof Error ? error.message : 'Failed to update profile',
       });
     } finally {
       setIsSubmitting(false);
@@ -141,7 +127,7 @@ export default function ProfilePage() {
 
   const getButtonText = () => {
     if (isSubmitting) return 'Submitting...';
-    switch (session?.user?.status) {
+    switch (profile?.status) {
       case 'INPROGRESS':
         return 'Profile Under Review';
       case 'VERIFIED':
@@ -153,34 +139,38 @@ export default function ProfilePage() {
     }
   };
 
+  if (profileLoading) {
+    return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+  }
+
   return (
     <div className="max-w-4xl py-8">
       <Card>
         <CardHeader>
           <CardTitle>Complete Your Profile</CardTitle>
           <CardDescription>
-            {session?.user?.status === 'INPROGRESS' 
+            {profile?.status === 'INPROGRESS' 
               ? 'Your profile is currently under review'
               : 'Please provide all required information to verify your account'
             }
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {session?.user.status === 'REJECTED' && (
+          {profile?.status === 'REJECTED' && (
             <Alert className="mb-6 bg-red-50" variant="destructive">
               <AlertDescription>
-                Your profile was rejected. Reason: {session.user.rejectionReason}
+                Your profile was rejected. Reason: {profile.rejectionReason || 'Unknown reason'}
                 Please update the required information and submit again.
               </AlertDescription>
             </Alert>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            <fieldset disabled={session?.user?.status === 'INPROGRESS'} className="space-y-6">
+            <fieldset disabled={profile?.status === 'INPROGRESS'} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label>Full Name *</label>
-                  <Input name="name" required defaultValue={session?.user?.name || ''} disabled={session?.user.provider === 'google' || session?.user.provider === 'facebook'} />
+                  <Input name="name" required defaultValue={profile?.name || session?.user?.email?.split('@')[0] || ''} />
                 </div>
 
                 <div className="space-y-2">
@@ -200,7 +190,7 @@ export default function ProfilePage() {
 
                 <div className="space-y-2">
                   <label>Email *</label>
-                  <Input name="email" type="email" required defaultValue={session?.user?.email || ''} disabled={session?.user.provider !== 'facebook'} />
+                  <Input name="email" type="email" required defaultValue={session?.user?.email || ''} disabled />
                 </div>
 
                 <div className="space-y-2">
@@ -337,14 +327,14 @@ export default function ProfilePage() {
                   <label>Signature *</label>
                   <div 
                     className={`relative group border rounded-md overflow-hidden ${
-                      session?.user?.status !== 'INPROGRESS' ? 'cursor-pointer' : ''
+                      profile?.status !== 'INPROGRESS' ? 'cursor-pointer' : ''
                     }`}
-                    onClick={() => session?.user?.status !== 'INPROGRESS' && handleFileSelect('signature')}
+                    onClick={() => profile?.status !== 'INPROGRESS' && handleFileSelect('signature')}
                   >
-                    {profile?.signature ? (
+                    {signatureUrl ? (
                       <>
                         <Image 
-                          src={profile.signature} 
+                          src={signatureUrl} 
                           alt="Signature" 
                           width={200} 
                           height={100} 
@@ -367,14 +357,14 @@ export default function ProfilePage() {
                   <label>Photo *</label>
                   <div 
                     className={`relative group border rounded-md overflow-hidden ${
-                      session?.user?.status !== 'INPROGRESS' ? 'cursor-pointer' : ''
+                      profile?.status !== 'INPROGRESS' ? 'cursor-pointer' : ''
                     }`}
-                    onClick={() => session?.user?.status !== 'INPROGRESS' && handleFileSelect('photo')}
+                    onClick={() => profile?.status !== 'INPROGRESS' && handleFileSelect('photo')}
                   >
-                    {profile?.photo ? (
+                    {photoUrl ? (
                       <>
                         <Image 
-                          src={profile.photo} 
+                          src={photoUrl} 
                           alt="Profile Photo" 
                           width={150} 
                           height={150} 
@@ -397,7 +387,7 @@ export default function ProfilePage() {
 
             <Button 
               type="submit" 
-              disabled={isSubmitting || session?.user?.status === 'INPROGRESS'} 
+              disabled={isSubmitting || profile?.status === 'INPROGRESS'} 
               className="w-full"
             >
               {getButtonText()}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useSession } from 'next-auth/react';
+import { useSession } from '@/hooks/use-session';
 import { useRouter } from 'next/navigation';
 import { LoadingSpinner } from '@/components/loading-spinner';
 
@@ -10,16 +10,16 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { status } = useSession();
+  const { session, loading } = useSession();
   const router = useRouter();
 
   useEffect(() => {
-    if (status === 'authenticated') {
+    if (!loading && session) {
       router.push('/dashboard');
     }
-  }, [status, router]);
+  }, [session, loading, router]);
 
-  if (status === 'loading') {
+  if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <LoadingSpinner />
@@ -27,7 +27,7 @@ export default function AuthLayout({
     );
   }
 
-  if (status === 'unauthenticated') {
+  if (!session) {
     return <>{children}</>;
   }
 

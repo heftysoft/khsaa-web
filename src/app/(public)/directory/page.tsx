@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import type { User } from "@prisma/client";
+import { AvatarWithUrl } from "@/components/ui/avatar-with-url";
 import {
   Facebook,
   Linkedin,
@@ -21,36 +20,29 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAlumni } from "@/hooks/use-alumni";
 
-interface PaginationData {
-  total: number;
-  pages: number;
-  currentPage: number;
-  limit: number;
-}
-
-interface ApiResponse {
-  alumni: AlumniProfile[];
-  pagination: PaginationData;
-}
-
-// Update the AlumniProfile interface to include membershipType
-interface AlumniProfile extends User {
+// Alumni profile type matching the Supabase query response
+interface AlumniProfile {
+  id: string;
+  email: string;
+  name: string | null;
+  createdAt: string;
   profile: {
-    passingYear: number;
-    occupation: string;
-    designation: string;
-    employerName: string;
-    photo: string;
+    passingYear: number | null;
+    occupation: string | null;
+    designation: string | null;
+    employerName: string | null;
+    photo: string | null;
     socialLinks: {
       facebook?: string;
       linkedin?: string;
       twitter?: string;
       instagram?: string;
-    };
-    presentAddress: string;
-    mobileNumber: string;
-    membershipType: "LIFETIME" | "HONORABLE" | "GENERAL";
+    } | null;
+    presentAddress: string | null;
+    mobileNumber: string | null;
+    membershipType: "LIFETIME" | "HONORABLE" | "GENERAL" | null;
   } | null;
 }
 
@@ -78,36 +70,24 @@ const MembershipBadge = ({ type }: { type: string }) => {
 };
 
 export default function DirectoryPage() {
-  const [alumni, setAlumni] = useState<AlumniProfile[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  const [pagination, setPagination] = useState<PaginationData>({
+  const [currentPage, setCurrentPage] = useState(1);
+  const limit = 9;
+
+  // Use React Query hook for alumni data
+  const { data, isLoading, error } = useAlumni(currentPage, limit);
+  
+  const alumni: AlumniProfile[] = data?.alumni || [];
+  const pagination = data?.pagination || {
     total: 0,
     pages: 0,
     currentPage: 1,
     limit: 9,
-  });
-
-  const fetchAlumni = async (page: number) => {
-    try {
-      setIsLoading(true);
-      const response = await fetch(
-        `/api/alumni?page=${page}&limit=${pagination.limit}`
-      );
-      const data: ApiResponse = await response.json();
-      setAlumni(data.alumni);
-      setPagination(data.pagination);
-    } catch (error) {
-      console.error("Error fetching alumni:", error);
-    } finally {
-      setIsLoading(false);
-    }
   };
 
-  useEffect(() => {
-    fetchAlumni(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const fetchAlumni = (page: number) => {
+    setCurrentPage(page);
+  };
 
   const filteredAlumni = alumni.filter((member) => {
     const searchLower = searchQuery.toLowerCase();
@@ -180,15 +160,12 @@ export default function DirectoryPage() {
                       <MembershipBadge type={member.profile.membershipType} />
                     )}
                     <div className="relative z-20 flex flex-col items-center text-center pt-8">
-                      <Avatar className="h-24 w-24 border-4 border-white shadow-xl">
-                        <AvatarImage
-                          src={member.profile?.photo || undefined}
-                          alt={member.name || ""}
-                        />
-                        <AvatarFallback className="text-2xl">
-                          {member.name?.charAt(0)}
-                        </AvatarFallback>
-                      </Avatar>
+                      <AvatarWithUrl
+                        src={member.profile?.photo}
+                        alt={member.name || ""}
+                        fallback={member.name?.charAt(0) || ""}
+                        className="h-24 w-24 border-4 border-white shadow-xl"
+                      />
                       <CardTitle className="mt-4 text-white">
                         {member.name?.toUpperCase()}
                       </CardTitle>
@@ -321,10 +298,23 @@ export default function DirectoryPage() {
                 </Card>
               </motion.div>
             ))
+          ) : error ? (
+            <div className="col-span-3 text-center space-y-2 py-8">
+              <p className="text-lg font-semibold text-destructive">Error loading alumni</p>
+              <p className="text-sm text-muted-foreground">
+                {error instanceof Error ? error.message : 'Unknown error occurred'}
+              </p>
+              <p className="text-xs text-muted-foreground mt-4">
+                If you see an RLS policy error, ensure the "Public can read verified profiles" policy is configured in Supabase.
+              </p>
+            </div>
           ) : (
-            <p className="text-muted-foreground col-span-3 text-center">
-              No alumni found
-            </p>
+            <div className="col-span-3 text-center py-8">
+              <p className="text-muted-foreground">No alumni found</p>
+              <p className="text-sm text-muted-foreground mt-2">
+                There are no verified alumni members to display.
+              </p>
+            </div>
           )}
         </div>
 

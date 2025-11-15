@@ -107,7 +107,8 @@ export const CardItem = ({
   rotateZ = 0,
   ...rest
 }: {
-  as?: React.ElementType;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  as?: React.ElementType<any>;
   children: React.ReactNode;
   className?: string;
   translateX?: number | string;
@@ -136,14 +137,16 @@ export const CardItem = ({
     }
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const TagWithRef = Tag as any;
   return (
-    <Tag
+    <TagWithRef
       ref={ref}
       className={cn("w-fit transition duration-200 ease-linear", className)}
       {...rest}
     >
       {children}
-    </Tag>
+    </TagWithRef>
   );
 };
 

@@ -1,33 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import CommitteeMember from './committee-member';
-
-type Member = {
-  id: string;
-  image: string;
-  name: string;
-  designation: string;
-  order: number;
-  createdAt: Date;
-  updatedAt: Date;
-};
+import { useCommittees } from '@/hooks/use-committees';
 
 const Committee = () => {
-  const [members, setMembers] = useState<Member[]>([]);
-
-  useEffect(() => {
-    const fetchMembers = async () => {
-      try {
-        const response = await fetch('/api/admin/committee');
-        const data = await response.json();
-        setMembers(data);
-      } catch (error) {
-        console.error('Error fetching members:', error);
-      }
-    };
-    fetchMembers();
-  }, []);
+  const { data: members = [], isLoading } = useCommittees();
 
   return (
     <div className="container mx-auto py-16">
@@ -40,27 +18,19 @@ const Committee = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {members.length > 0
-            ? members.map((member) => (
+          {isLoading ? (
+            <div className="col-span-full text-center py-8 text-muted-foreground">
+              Loading committee members...
+            </div>
+          ) : members.length > 0 ? (
+            members.map((member) => (
               <CommitteeMember key={member.id} member={member} />
-                // <div key={member.id} className="text-center group">
-                //   <div className="relative h-[300px] mb-4 overflow-hidden rounded-lg">
-                //     <Image
-                //       src={member.image}
-                //       alt={member.name}
-                //       fill
-                //       className="object-cover transition-transform group-hover:scale-105"
-                //     />
-                //   </div>
-                //   <div className="bg-primary text-primary-foreground py-4 px-6 rounded-lg">
-                //     <h3 className="font-bold text-lg">{member.name}</h3>
-                //     <p className="text-primary-foreground/80">
-                //       {member.designation}
-                //     </p>
-                //   </div>
-                // </div>
-              ))
-            : null}
+            ))
+          ) : (
+            <div className="col-span-full text-center py-8 text-muted-foreground">
+              No committee members found.
+            </div>
+          )}
         </div>
       </div>
   )

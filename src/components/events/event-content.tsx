@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import { useCountdown } from "@/hooks/use-countdown";
+import { useDisplayableUrl } from "@/hooks/use-displayable-url";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar, Clock, MapPin, Users } from "lucide-react";
 import { format } from "date-fns";
 import { Event } from "@/types/event";
-import { useSession } from "next-auth/react";
+import { useSession } from "@/hooks/use-session";
 import { useEffect, useState } from "react";
 
 interface EventContentProps {
@@ -58,10 +59,13 @@ function EventContent({
   onPaymentSubmit,
   isSubmittingPayment
 }: EventContentProps) {
-  const { data: session} = useSession();
+  const { session } = useSession();
   const { days, hours, minutes, seconds } = useCountdown(event?.date || '');
   const [registrationStatus, setRegistrationStatus] = useState('none');
   const isPast = new Date(event.date) < new Date();
+  
+  // Get displayable URL for event image (handles both public and private buckets)
+  const { url: eventImageUrl } = useDisplayableUrl(event?.image);
 
   function getRegistrationStatus(event: Event) {
     if (!session?.user) return 'none';
@@ -91,13 +95,15 @@ function EventContent({
   return (
     <div className="min-h-screen bg-background">
       <div className="relative h-[500px]">
-        <Image
-          src={event.image}
-          alt={event.title}
-          fill
-          className="object-cover"
-          priority
-        />
+        {eventImageUrl && (
+          <Image
+            src={eventImageUrl}
+            alt={event.title}
+            fill
+            className="object-cover"
+            priority
+          />
+        )}
         <div className="absolute inset-0 bg-linear-to-t from-black/80 to-black/40" />
         <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
           <h1 className="text-5xl font-bold text-center mb-8 max-w-3xl">{event.title}</h1>

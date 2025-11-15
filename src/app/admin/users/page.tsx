@@ -1,74 +1,59 @@
 
+'use client';
+
+import { useMemo } from 'react';
 import { UsersClient } from './client';
 import { UserColumn } from '@/types/admin-user';
-import { db } from '@/lib/db';
+import { useAllUsersForAdmin } from '@/hooks/use-users';
+import { LoadingSpinner } from '@/components/loading-spinner';
 
-export default async function UsersPage() {
-  const users = await db.user.findMany({
-    include: {
-      profile: {
-        select: {
-          mobileNumber: true,
-          occupation: true,
-          sscRegNumber: true,
-          sscRollNumber: true,
-          passingYear: true,
-          fatherName: true,
-          motherName: true,
-          birthday: true,
-          nationality: true,
-          religion: true,
-          presentAddress: true,
-          permanentAddress: true,
-          employerName: true,
-          designation: true,
-          employerAddress: true,
-          reference: true,
-          signature: true,
-          photo: true,
-          membershipType: true,
-          membershipStatus: true,
-        }
-      },
-      memberships: {
-        orderBy: {
-          createdAt: 'desc',
-        },
-        take: 1,
-        include: {
-          tier: true,
-        }
-      }
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
-  });
+export default function UsersPage() {
+  const { data: adminUsers, isLoading, error } = useAllUsersForAdmin();
 
-  const formattedUsers: UserColumn[] = users.map((user) => ({
-    id: user.id,
-    name: user.name,
-    email: user.email || '',
-    role: user.role,
-    status: user.status,
-    image: user.image,
-    createdAt: user.createdAt,
-    profile: user.profile ? {
-      ...user.profile,
-      birthday: user.profile.birthday?.toISOString() || null,
-    } : null,
-    membership: user.memberships[0] ? {
-      type: user.memberships[0].tier.type,
-      status: user.memberships[0].status,
-      amount: user.memberships[0].amount,
-      paymentMethod: user.memberships[0].paymentMethod,
-      transactionId: user.memberships[0].transactionId,
-      paymentDetails: user.memberships[0].paymentDetails,
-      paymentProof: user.memberships[0].paymentProof,
-      startDate: user.memberships[0].startDate,
-      endDate: user.memberships[0].endDate,
-    } : null,
-  }));
+  const users = useMemo(() => {
+    if (!adminUsers) return [];
+    
+    // Map to UserColumn format
+    return adminUsers.map((user) => ({
+      id: user.id,
+      name: user.name,
+      email: user.email || '',
+      role: user.role,
+      status: user.status,
+      image: user.image || '',
+      createdAt: new Date(user.createdAt),
+      profile: user.profile ? {
+        ...user.profile,
+        birthday: user.profile.birthday || null,
+      } : null,
+      membership: user.membership ? {
+        ...user.membership,
+        startDate: new Date(user.membership.startDate),
+        endDate: user.membership.endDate ? new Date(user.membership.endDate) : null,
+      } : null,
+    })) as UserColumn[];
+  }, [adminUsers]);
 
-  return <UsersClient data={formattedUsers} />;
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <LoadingSpinner />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <p className="text-lg text-red-600">Error loading users</p>
+          <p className="text-sm text-gray-600 mt-2">
+            {error instanceof Error ? error.message : 'Unknown error'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <UsersClient data={users} />;
 }

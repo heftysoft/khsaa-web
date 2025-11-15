@@ -1,5 +1,7 @@
+'use client'
+
 import React, { PropsWithChildren } from "react";
-import { SessionProvider } from "@/components/providers/session-provider";
+import { SupabaseProvider } from "@/providers/supabase-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 
 const AppProvider = ({ children }: PropsWithChildren) => {
@@ -10,9 +12,9 @@ const AppProvider = ({ children }: PropsWithChildren) => {
       enableSystem
       disableTransitionOnChange
     >
-      <SessionProvider>
+      <SupabaseProvider>
         {children}
-      </SessionProvider>
+      </SupabaseProvider>
     </ThemeProvider>
   );
 };

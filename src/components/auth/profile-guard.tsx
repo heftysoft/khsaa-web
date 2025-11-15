@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useSession } from '@/hooks/use-session';
+import { useUser } from '@/hooks/use-user';
 import { LoadingSpinner } from '@/components/loading-spinner';
 
 export function ProfileGuard({ children }: { children: React.ReactNode }) {
-  const { data: session } = useSession();
+  const { session } = useSession();
+  const { user } = useUser();
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthorized, setIsAuthorized] = useState(false);
@@ -15,8 +17,8 @@ export function ProfileGuard({ children }: { children: React.ReactNode }) {
   const isMembershipPage = pathname.startsWith('/dashboard/membership');
 
   useEffect(() => {
-    if (session?.user) {
-      const { status } = session.user;
+    if (session && user) {
+      const { status } = user;
 
       if (status === 'VERIFIED') {
         setIsAuthorized(true);
@@ -34,7 +36,7 @@ export function ProfileGuard({ children }: { children: React.ReactNode }) {
         }
       }
     }
-  }, [session, isProfilePage, isMembershipPage, router]);
+  }, [session, user, isProfilePage, isMembershipPage, router]);
 
   if (!isAuthorized) {
     return <LoadingSpinner />;

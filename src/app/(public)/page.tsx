@@ -1,6 +1,5 @@
 'use client';
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
 import useEmblaCarousel from 'embla-carousel-react';
 import { useCallback, useEffect, useState } from 'react';
 import { MotionDiv } from "@/components/motion";
@@ -8,6 +7,8 @@ import Statistics from "@/components/statistics";
 import Link from "next/link";
 import { Mission } from "@/components/mission";
 import { Responsibility } from "@/components/responsibility";
+import { AnimatedCard, AnimatedSection, AnimatedButton } from "@/components/animations";
+import { Hero3D } from "@/components/3d";
 
 const slides = [
   {
@@ -57,9 +58,18 @@ export default function Home() {
   }, [emblaApi, onSelect]);
   return (
     <>
-      {/* Hero Section */}
-      <section className="relative h-[90vh]">
-        <div className="overflow-hidden h-full" ref={emblaRef}>
+      {/* Hero Section with 3D Background */}
+      <section className="relative h-[90vh] overflow-hidden">
+        {/* 3D Background - Optional, can be toggled */}
+        <div className="absolute inset-0 z-0">
+          <Hero3D 
+            backgroundType="hybrid"
+            className="opacity-30"
+          />
+        </div>
+        
+        {/* Image Carousel Overlay */}
+        <div className="overflow-hidden h-full relative z-10" ref={emblaRef}>
           <div className="flex h-full">
             {slides.map((slide, index) => (
               <div key={index} className="flex-[0_0_100%] min-w-0 relative h-full">
@@ -76,22 +86,22 @@ export default function Home() {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: selectedIndex === index ? 1 : 0, y: selectedIndex === index ? 0 : 20 }}
                   transition={{ duration: 0.5 }}
-                  className="absolute inset-0 flex items-center justify-center"
+                  className="absolute inset-0 flex items-center justify-center z-20"
                 >
                   <div className="container px-4 md:px-6 text-center">
-                    <h1 className="text-3xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none mb-4 text-white">
+                    <h1 className="text-3xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none mb-4 text-white drop-shadow-lg">
                       {slide.title}
                     </h1>
-                    <p className="max-w-[600px] mx-auto text-xl mb-8 text-white">
+                    <p className="max-w-[600px] mx-auto text-xl mb-8 text-white drop-shadow">
                       {slide.description}
                     </p>
                     <div className="flex justify-center gap-4">
-                      <Button asChild>
+                      <AnimatedButton asChild>
                         <Link href="/register">Join Now</Link>
-                      </Button>
-                      <Button variant="outline" asChild>
+                      </AnimatedButton>
+                      <AnimatedButton variant="outline" asChild>
                         <Link href="/about">Learn More</Link>
-                      </Button>
+                      </AnimatedButton>
                     </div>
                   </div>
                 </MotionDiv>
@@ -99,7 +109,7 @@ export default function Home() {
             ))}
           </div>
         </div>
-        <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2">
+        <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-2 z-30">
           {slides.map((_, index) => (
             <button
               key={index}
@@ -113,38 +123,33 @@ export default function Home() {
       </section>
 
       {/* Features Section */}
-      <section className="py-16 bg-background container-wrapper">
+      <AnimatedSection variant="slide" className="py-16 bg-background container-wrapper">
         <div className="container px-4 md:px-6">
-          <MotionDiv
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            viewport={{ once: true }}
-            className="text-center mb-12">
+          <div className="text-center mb-12">
             <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl">Our Features</h2>
             <p className="mx-auto max-w-[700px] text-gray-500 md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed dark:text-gray-400">
               Everything you need to stay connected with your alma mater
             </p>
-          </MotionDiv>
+          </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((feature, index) => (
-              <MotionDiv
+              <AnimatedCard
                 key={feature.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-                viewport={{ once: true }}
-                className="flex flex-col items-center text-center p-6 bg-white rounded-lg shadow-lg dark:bg-gray-800">
+                delay={index * 0.1}
+                variant="auto"
+                hoverEffect={true}
+                className="flex flex-col items-center text-center p-6 bg-white rounded-lg shadow-lg dark:bg-gray-800"
+              >
                 <div className="p-3 mb-4 rounded-full bg-primary/10">
                   {feature.icon}
                 </div>
                 <h3 className="mb-2 text-xl font-bold">{feature.title}</h3>
                 <p className="text-gray-500 dark:text-gray-400">{feature.description}</p>
-              </MotionDiv>
+              </AnimatedCard>
             ))}
           </div>
         </div>
-      </section>
+      </AnimatedSection>
       {/* Statistics Section */}
       <Statistics />
       

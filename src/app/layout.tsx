@@ -4,6 +4,7 @@ import "./globals.css";
 
 import type { Metadata } from "next";
 import AppProvider from "@/components/providers/app-provider";
+import { QueryProvider } from "@/providers/query-provider";
 import { Toaster } from "sonner";
 
 // const geistSans = Geist({
@@ -31,10 +32,12 @@ export default function RootLayout({
       <body
         className={` antialiased`}
       >
-        <AppProvider>
-          {children}
-        </AppProvider>
-        <Toaster />
+        <QueryProvider>
+          <AppProvider>
+            {children}
+          </AppProvider>
+          <Toaster />
+        </QueryProvider>
       </body>
     </html>
   );

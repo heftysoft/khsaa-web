@@ -5,15 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
-import { signIn } from "next-auth/react";
+import { signUpWithPassword, signInWithOAuth } from "@/lib/supabase/auth";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AnimatedInput } from "@/components/animations";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
-  FormLabel,
   FormMessage,
 } from "@/components/ui/form";
 import {
@@ -37,6 +36,7 @@ export default function RegistrationForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const callbackUrl = searchParams.get("from") ?? "/dashboard";
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -51,29 +51,26 @@ export default function RegistrationForm() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     try {
       setIsLoading(true);
-      const response = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
-      });
+      setError(null);
 
-      if (!response.ok) throw new Error("Registration failed");
+      await signUpWithPassword(values.email, values.password, values.name);
 
+      // Registration successful - redirect to login
       router.push("/login?registered=true");
-    } catch (error) {
+    } catch (error: any) {
+      setError(error.message || "Registration failed. Please try again.");
       console.error("Registration error:", error);
     } finally {
       setIsLoading(false);
     }
   }
 
-  const handleSocialSignUp = async (provider: string) => {
+  const handleSocialSignUp = async (provider: "google" | "facebook") => {
     try {
-      await signIn(provider, {
-        callbackUrl: callbackUrl,
-      });
-    } catch (error) {
-      console.error(`Error signing in with ${provider}:`, error);
+      await signInWithOAuth(provider, callbackUrl);
+      // OAuth redirects automatically, so we don't need to handle the response
+    } catch (error: any) {
+      setError(error.message || `Error signing up with ${provider}`);
     }
   };
   return (
@@ -84,6 +81,11 @@ export default function RegistrationForm() {
           <CardDescription>Join our alumni community today.</CardDescription>
         </CardHeader>
         <CardContent>
+          {error && (
+            <div className="mb-4 p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded">
+              {error}
+            </div>
+          )}
           <Form {...form}>
             <form
               onSubmit={form.handleSubmit(onSubmit)}
@@ -92,11 +94,15 @@ export default function RegistrationForm() {
               <FormField
                 control={form.control}
                 name="name"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <FormItem>
-                    <FormLabel>Full Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="John Doe" {...field} />
+                      <AnimatedInput
+                        label="Full Name"
+                        placeholder="John Doe"
+                        error={fieldState.error?.message}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -105,13 +111,14 @@ export default function RegistrationForm() {
               <FormField
                 control={form.control}
                 name="email"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <FormItem>
-                    <FormLabel>Email</FormLabel>
                     <FormControl>
-                      <Input
+                      <AnimatedInput
+                        label="Email"
                         type="email"
                         placeholder="john@example.com"
+                        error={fieldState.error?.message}
                         {...field}
                       />
                     </FormControl>
@@ -122,11 +129,17 @@ export default function RegistrationForm() {
               <FormField
                 control={form.control}
                 name="password"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <FormItem>
-                    <FormLabel>Password</FormLabel>
                     <FormControl>
-                      <Input type="password" {...field} />
+                      <AnimatedInput
+                        label="Password"
+                        type="password"
+                        error={fieldState.error?.message}
+                        showPasswordToggle={true}
+                        helperText="Must be at least 6 characters"
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

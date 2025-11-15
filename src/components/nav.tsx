@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useSession } from 'next-auth/react';
+import { useSession } from '@/hooks/use-session';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +14,7 @@ import {
 
 export function MainNav() {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { session } = useSession();
 
   const isActive = (path: string) => pathname === path;
 
